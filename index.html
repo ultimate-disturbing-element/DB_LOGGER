@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DB Logger — Tables, DDL & Gemini</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/main.css" />
+  </head>
+  <body>
+    <div class="app layout-three">
+      <header class="header layout-header">
+        <img src="/logo.png" alt="" class="header-logo" />
+      </header>
+
+      <aside class="sidebar left">
+        <div class="sidebar-tabs">
+          <button type="button" class="tab active" data-tab="normal">Normal</button>
+          <button type="button" class="tab" data-tab="compare">Compare</button>
+        </div>
+        <div id="tabNormal" class="tab-content active">
+        <section class="panel connection-panel">
+          <h2>Connection</h2>
+          <p class="hint">Postgres, MySQL, or Mongo. Use env for .env vars.</p>
+          <form id="connectForm" class="form">
+            <div class="form-row">
+              <label>
+                Database
+                <select id="driver">
+                  <option value="postgres">PostgreSQL</option>
+                  <option value="mysql">MySQL</option>
+                  <option value="mongo">MongoDB</option>
+                </select>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="useEnv" />
+                Use .env
+              </label>
+            </div>
+            <div id="connectionFormFields" class="form form-inline">
+              <div id="sqlFields">
+                <label>Host <input type="text" id="host" value="127.0.0.1" placeholder="127.0.0.1" /></label>
+                <label>Port <input type="text" id="port" value="5432" placeholder="5432" inputmode="numeric" /></label>
+                <label>Database <input type="text" id="database" placeholder="mydb" /></label>
+                <label>User <input type="text" id="user" placeholder="user" /></label>
+                <label>Password <input type="password" id="password" placeholder="••••••••" /></label>
+              </div>
+              <div id="mongoFields" class="mongo-fields" hidden>
+                <label class="fullwidth">MongoDB URI <input type="text" id="mongoUri" placeholder="mongodb://localhost:27017/mydb" /></label>
+              </div>
+            </div>
+            <button type="submit" id="connectBtn">Connect</button>
+          </form>
+          <div id="connectError" class="error" hidden></div>
+          <div id="connectSuccess" class="success" hidden></div>
+        </section>
+
+        <section class="panel tables-panel" id="tablesPanel" hidden>
+          <h2>Tables</h2>
+          <div class="table-actions">
+            <button type="button" id="selectAll">All</button>
+            <button type="button" id="selectNone">None</button>
+            <button type="button" id="fetchDdlBtn">View DDL</button>
+            <button type="button" id="showIndexesBtn">Indexes</button>
+            <button type="button" id="showDiagramBtn">Diagram</button>
+          </div>
+          <div id="tablesList" class="tables-list"></div>
+        </section>
+        </div>
+        <div id="tabCompare" class="tab-content">
+        <section class="panel compare-panel">
+          <h2>Compare two DBs</h2>
+          <p class="hint">Set environment and connection for each side. Result will show DB name and environment in headings.</p>
+          <div id="compareForm" class="compare-form" data-driver="mysql">
+            <div class="driver-row">
+              <label>
+                Driver
+                <select id="compareDriver">
+                <option value="mysql">MySQL</option>
+                <option value="postgres">PostgreSQL</option>
+                <option value="mongo">MongoDB</option>
+                </select>
+              </label>
+            </div>
+            <div class="compare-block">
+              <h3>Connection 1</h3>
+              <div class="env-row">
+                <label>
+                  Environment
+                  <select id="compare1Env">
+                    <option value="Local">Local</option>
+                    <option value="Staging" selected>Staging</option>
+                    <option value="UAT">UAT</option>
+                    <option value="Prod">Prod</option>
+                  </select>
+                </label>
+                <label class="checkbox-label"><input type="checkbox" id="compare1UseEnv" /> Use .env</label>
+              </div>
+              <div id="compare1Fields" class="form form-inline">
+                <label>Host <input type="text" id="compare1Host" value="127.0.0.1" /></label>
+                <label>Port <input type="text" id="compare1Port" placeholder="3306" /></label>
+                <label>Database <input type="text" id="compare1Database" placeholder="db" /></label>
+                <label>User <input type="text" id="compare1User" /></label>
+                <label>Password <input type="password" id="compare1Password" /></label>
+              </div>
+              <label id="compare1MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input type="text" id="compare1MongoUri" placeholder="mongodb://..." /></label>
+            </div>
+            <div class="compare-block">
+              <h3>Connection 2</h3>
+              <div class="env-row">
+                <label>
+                  Environment
+                  <select id="compare2Env">
+                    <option value="Local">Local</option>
+                    <option value="Staging">Staging</option>
+                    <option value="UAT">UAT</option>
+                    <option value="Prod" selected>Prod</option>
+                  </select>
+                </label>
+                <label class="checkbox-label"><input type="checkbox" id="compare2UseEnv" /> Use .env</label>
+              </div>
+              <div id="compare2Fields" class="form form-inline">
+                <label>Host <input type="text" id="compare2Host" value="127.0.0.1" /></label>
+                <label>Port <input type="text" id="compare2Port" placeholder="3306" /></label>
+                <label>Database <input type="text" id="compare2Database" placeholder="db" /></label>
+                <label>User <input type="text" id="compare2User" /></label>
+                <label>Password <input type="password" id="compare2Password" /></label>
+              </div>
+              <label id="compare2MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input type="text" id="compare2MongoUri" placeholder="mongodb://..." /></label>
+            </div>
+            <label>Insert row limit per table <input type="number" id="compareRowLimit" value="1000" min="0" max="5000" /></label>
+            <div class="compare-submit">
+              <button type="button" id="compareBtn">Compare</button>
+            </div>
+          </div>
+        </section>
+        </div>
+      </aside>
+
+      <main class="center-panel">
+        <div id="geminiResult" class="gemini-result">
+          <h2 class="center-title">Response</h2>
+          <div id="geminiResultContent" class="gemini-result-content placeholder">Select tables, view DDL, then ask Gemini. Response appears here.</div>
+        </div>
+      </main>
+
+      <aside class="sidebar right">
+        <div class="sidebar-tabs right-tabs">
+          <button type="button" class="tab active" data-right-tab="prompt">Prompt</button>
+          <button type="button" class="tab" data-right-tab="query">Query</button>
+        </div>
+        <div id="rightTabPrompt" class="tab-content right-tab-content active">
+          <section class="panel prompt-panel right-panel-with-btn">
+            <h2>Prompt</h2>
+            <div class="textarea-wrap">
+              <label class="fullwidth">
+                <textarea id="promptInput" placeholder="e.g. Suggest indexes / Explain relationships / Generate a sample query…"></textarea>
+              </label>
+            </div>
+            <div class="panel-actions">
+              <button type="button" id="askGeminiBtn" class="btn-primary">Ask Gemini</button>
+              <div id="geminiError" class="error" hidden></div>
+            </div>
+          </section>
+        </div>
+        <div id="rightTabQuery" class="tab-content right-tab-content">
+          <section class="panel query-panel right-panel-with-btn">
+            <h2>Query</h2>
+            <p class="hint query-hint">MySQL/Postgres: SQL (e.g. SELECT). Mongo: JSON with collection, filter, optional pipeline or limit.</p>
+            <div class="textarea-wrap">
+              <label class="fullwidth">
+                <textarea id="queryInput" placeholder="SELECT * FROM users LIMIT 10&#10;&#10;// Mongo: { &quot;collection&quot;: &quot;users&quot;, &quot;filter&quot;: {}, &quot;limit&quot;: 50 }"></textarea>
+              </label>
+            </div>
+            <div class="panel-actions">
+              <button type="button" id="runQueryBtn" class="btn-primary">Run</button>
+              <div id="queryError" class="error" hidden></div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
