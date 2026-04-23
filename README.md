@@ -1,4 +1,4 @@
-# DB Logger
+# Qbit - DB Analyzer
 
 Connect to **PostgreSQL**, **MySQL**, or **MongoDB** — view DDL, run queries, compare schemas, and ask **Gemini** about your schema.
 
