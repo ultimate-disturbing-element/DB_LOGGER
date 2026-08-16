@@ -4,6 +4,7 @@ import cors from 'cors';
 import { getDbConfig } from './config.js';
 import { listTables, getDdlForTables, getIndexes, getRelationships, getTableDataAsInserts, executeSql, querySql, runMongoQuery } from './db.js';
 import { askGemini } from './gemini.js';
+import { parseSqlDump } from './sql-parser.js';
 
 const app = express();
 app.use(cors());
@@ -79,19 +80,42 @@ app.post('/api/relationships', async (req, res) => {
 
 app.post('/api/compare', async (req, res) => {
   try {
-    const { driver, conn1, conn2, insertRowLimit = 1000 } = req.body;
-    if (!DRIVERS.includes(driver)) {
-      return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
-    }
+    const { driver = 'mysql', conn1, conn2, insertRowLimit = 1000 } = req.body;
     if (!conn1 || !conn2) {
       return res.status(400).json({ ok: false, error: 'conn1 and conn2 are required' });
     }
-    const config1 = getDbConfig(driver, !!conn1.useEnv, conn1);
-    const config2 = getDbConfig(driver, !!conn2.useEnv, conn2);
-    const [tables1, tables2] = await Promise.all([
-      listTables(driver, config1),
-      listTables(driver, config2),
-    ]);
+
+    let tables1 = [];
+    let tables2 = [];
+    let fileDetails1 = null;
+    let fileDetails2 = null;
+
+    // Process Source 1 (SQL File or DB Connection)
+    if (conn1.type === 'file') {
+      const parsed1 = parseSqlDump(conn1.sql || '');
+      tables1 = parsed1.tables;
+      fileDetails1 = parsed1.details;
+    } else {
+      if (!DRIVERS.includes(driver)) {
+        return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
+      }
+      const config1 = getDbConfig(driver, !!conn1.useEnv, conn1);
+      tables1 = await listTables(driver, config1);
+    }
+
+    // Process Source 2 (SQL File or DB Connection)
+    if (conn2.type === 'file') {
+      const parsed2 = parseSqlDump(conn2.sql || '');
+      tables2 = parsed2.tables;
+      fileDetails2 = parsed2.details;
+    } else {
+      if (!DRIVERS.includes(driver)) {
+        return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
+      }
+      const config2 = getDbConfig(driver, !!conn2.useEnv, conn2);
+      tables2 = await listTables(driver, config2);
+    }
+
     const set1 = new Set(tables1.map((t) => t.fullName));
     const set2 = new Set(tables2.map((t) => t.fullName));
     const onlyInFirst = tables1.filter((t) => !set2.has(t.fullName)).map((t) => t.fullName);
@@ -99,40 +123,66 @@ app.post('/api/compare', async (req, res) => {
     const inBoth = tables1.filter((t) => set2.has(t.fullName)).map((t) => t.fullName);
 
     const limit = Math.min(Math.max(Number(insertRowLimit) || 1000, 0), 5000);
+
+    // Get details for tables only in Source 1
     const firstOnlyDetails = [];
     for (const table of onlyInFirst) {
-      try {
-        const ddl = await getDdlForTables(driver, config1, [table]);
-        let inserts = [];
-        let rowCount = 0;
+      if (conn1.type === 'file' && fileDetails1) {
+        const item = fileDetails1.get(table);
+        firstOnlyDetails.push({
+          table,
+          ddl: item?.ddl || '-- (empty)',
+          inserts: item?.inserts || [],
+          rowCount: item?.rowCount || 0,
+        });
+      } else {
         try {
-          const data = await getTableDataAsInserts(driver, config1, table, limit);
-          inserts = data.inserts;
-          rowCount = data.rowCount;
+          const config1 = getDbConfig(driver, !!conn1.useEnv, conn1);
+          const ddl = await getDdlForTables(driver, config1, [table]);
+          let inserts = [];
+          let rowCount = 0;
+          try {
+            const data = await getTableDataAsInserts(driver, config1, table, limit);
+            inserts = data.inserts;
+            rowCount = data.rowCount;
+          } catch (e) {
+            inserts = [`-- Failed to export data: ${e.message}`];
+          }
+          firstOnlyDetails.push({ table, ddl, inserts, rowCount });
         } catch (e) {
-          inserts = [`-- Failed to export data: ${e.message}`];
+          firstOnlyDetails.push({ table, ddl: `-- Error: ${e.message}`, inserts: [], rowCount: 0 });
         }
-        firstOnlyDetails.push({ table, ddl, inserts, rowCount });
-      } catch (e) {
-        firstOnlyDetails.push({ table, ddl: `-- Error: ${e.message}`, inserts: [], rowCount: 0 });
       }
     }
+
+    // Get details for tables only in Source 2
     const secondOnlyDetails = [];
     for (const table of onlyInSecond) {
-      try {
-        const ddl = await getDdlForTables(driver, config2, [table]);
-        let inserts = [];
-        let rowCount = 0;
+      if (conn2.type === 'file' && fileDetails2) {
+        const item = fileDetails2.get(table);
+        secondOnlyDetails.push({
+          table,
+          ddl: item?.ddl || '-- (empty)',
+          inserts: item?.inserts || [],
+          rowCount: item?.rowCount || 0,
+        });
+      } else {
         try {
-          const data = await getTableDataAsInserts(driver, config2, table, limit);
-          inserts = data.inserts;
-          rowCount = data.rowCount;
+          const config2 = getDbConfig(driver, !!conn2.useEnv, conn2);
+          const ddl = await getDdlForTables(driver, config2, [table]);
+          let inserts = [];
+          let rowCount = 0;
+          try {
+            const data = await getTableDataAsInserts(driver, config2, table, limit);
+            inserts = data.inserts;
+            rowCount = data.rowCount;
+          } catch (e) {
+            inserts = [`-- Failed to export data: ${e.message}`];
+          }
+          secondOnlyDetails.push({ table, ddl, inserts, rowCount });
         } catch (e) {
-          inserts = [`-- Failed to export data: ${e.message}`];
+          secondOnlyDetails.push({ table, ddl: `-- Error: ${e.message}`, inserts: [], rowCount: 0 });
         }
-        secondOnlyDetails.push({ table, ddl, inserts, rowCount });
-      } catch (e) {
-        secondOnlyDetails.push({ table, ddl: `-- Error: ${e.message}`, inserts: [], rowCount: 0 });
       }
     }
 
@@ -194,14 +244,14 @@ app.post('/api/query', async (req, res) => {
 
 app.post('/api/gemini', async (req, res) => {
   try {
-    const { prompt, ddl } = req.body;
+    const { prompt, ddl, apiKey, model, useEnv } = req.body;
     if (!prompt || typeof prompt !== 'string') {
       return res.status(400).json({ ok: false, error: 'prompt is required' });
     }
     if (!ddl || typeof ddl !== 'string') {
       return res.status(400).json({ ok: false, error: 'ddl is required' });
     }
-    const result = await askGemini(prompt, ddl);
+    const result = await askGemini(prompt, ddl, { apiKey, model, useEnv });
     res.json({ ok: true, result });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
