@@ -138,11 +138,20 @@ select:hover {
 .brand-badge {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
 }
 
 .brand-logo {
-  height: 32px;
+  height: 36px;
+  width: auto;
   display: block;
+  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.35));
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.brand-logo:hover {
+  transform: scale(1.02);
+  filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.55));
 }
 
 .nav-tabs {
