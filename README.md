@@ -1,4 +1,4 @@
-# DB Logger
+# Qbit - DB Analyzer
 
 Connect to **PostgreSQL**, **MySQL**, or **MongoDB** — view DDL, run queries, compare schemas, and ask **Gemini** about your schema.
 
@@ -31,7 +31,7 @@ npm run dev
 ```
 
 - Frontend: http://localhost:5173  
-- Backend: http://localhost:3001  
+- Backend: http://localhost:3000
 
 Or run separately: `npm run server` and `npm run client`.
 
