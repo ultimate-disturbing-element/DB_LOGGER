@@ -1,15 +1,22 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { getDbConfig } from './config.js';
 import { listTables, getDdlForTables, getIndexes, getRelationships, getTableDataAsInserts, executeSql, querySql, runMongoQuery } from './db.js';
 import { askGemini } from './gemini.js';
 import { parseSqlDump } from './sql-parser.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distPath = path.join(__dirname, '..', 'dist');
+
 const app = express();
 app.use(cors());
 // Allow large payloads for /api/execute (generated DDL + INSERTs can be big)
 app.use(express.json({ limit: '50mb' }));
+app.use(express.static(distPath));
 
 const DRIVERS = ['postgres', 'mysql', 'mongo'];
 
@@ -258,5 +265,11 @@ app.post('/api/gemini', async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3001;
+// SPA fallback
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  res.sendFile(path.join(distPath, 'index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
