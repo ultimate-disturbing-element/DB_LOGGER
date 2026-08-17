@@ -48,15 +48,15 @@
 
         <button type="button" class="ai-settings-btn" id="openAiSettingsBtn" title="Configure Gemini AI Settings">
           <span class="ai-sparkle">✨</span>
-          <span class="ai-btn-label" id="headerAiLabel">Gemini AI</span>
-          <span class="ai-model-tag" id="headerAiModelTag">2.5 Flash</span>
+          <span class="ai-btn-label" id="headerAiLabel">Set Gemini Key</span>
+          <span class="ai-model-tag" id="headerAiModelTag"></span>
         </button>
       </div>
     </header>
 
     <!-- MAIN STUDIO BODY -->
     <div class="studio-body">
-      
+
       <!-- ================= VIEW 1: STUDIO (3-PANE LAYOUT) ================= -->
       <section id="viewSchema" class="studio-view active">
         <!-- 1. Left Sidebar: Database Configuration & Scrollable Tables List -->
@@ -136,12 +136,14 @@
               <div class="table-quick-actions">
                 <button type="button" class="btn-pill-action" id="selectAll">All</button>
                 <button type="button" class="btn-pill-action" id="selectNone">None</button>
-                <button type="button" id="fetchDdlBtn" class="btn-pill-action accent" title="Reload Selected DDL">Refresh</button>
+                <button type="button" id="fetchDdlBtn" class="btn-pill-action accent"
+                  title="Reload Selected DDL">Refresh</button>
               </div>
             </div>
 
             <div class="table-search-wrap">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                class="search-icon">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
@@ -219,7 +221,8 @@
                 <span id="stageQueryMeta" class="query-meta-text">No query executed yet.</span>
               </div>
               <div id="queryResultViewport" class="query-result-viewport">
-                <div class="query-placeholder-state">Execute a query from the right panel to view tabular results here.</div>
+                <div class="query-placeholder-state">Execute a query from the right panel to view tabular results here.
+                </div>
               </div>
             </div>
           </div>
@@ -242,21 +245,31 @@
           <div id="dockPaneAi" class="dock-pane active">
             <div class="dock-pane-header">
               <h4>Gemini AI Assistant</h4>
-              <p class="dock-pane-subtitle">Generate queries, optimizations, or analyze tables. Results display in the center canvas.</p>
+              <p class="dock-pane-subtitle">Generate queries, optimizations, or analyze tables. Results display in the
+                center canvas.</p>
             </div>
 
             <div class="dock-ai-body">
               <div class="ai-chips-label">Quick Prompts:</div>
               <div class="ai-chips-grid">
-                <button type="button" class="ai-chip" data-prompt="Suggest optimal indexes for these tables to improve read/write performance.">⚡ Indexes</button>
-                <button type="button" class="ai-chip" data-prompt="Explain relationships, foreign keys, and entity hierarchy across these tables.">🔗 Relations</button>
-                <button type="button" class="ai-chip" data-prompt="Generate common JOIN queries and analytical SQL for these tables.">📝 Sample SQL</button>
-                <button type="button" class="ai-chip" data-prompt="Review schema for normalization, missing constraints, or naming inconsistencies.">🔍 Review</button>
+                <button type="button" class="ai-chip"
+                  data-prompt="Suggest optimal indexes for these tables to improve read/write performance.">⚡
+                  Indexes</button>
+                <button type="button" class="ai-chip"
+                  data-prompt="Explain relationships, foreign keys, and entity hierarchy across these tables.">🔗
+                  Relations</button>
+                <button type="button" class="ai-chip"
+                  data-prompt="Generate common JOIN queries and analytical SQL for these tables.">📝 Sample SQL</button>
+                <button type="button" class="ai-chip"
+                  data-prompt="Review schema for normalization, missing constraints, or naming inconsistencies.">🔍
+                  Review</button>
               </div>
 
               <div class="ai-prompt-box">
                 <label for="promptInput">Your Prompt</label>
-                <textarea id="promptInput" rows="4" placeholder="Ask Gemini about selected tables (e.g. 'Generate an index optimization script', 'Write a complex migration query')..." autocomplete="off"></textarea>
+                <textarea id="promptInput" rows="4"
+                  placeholder="Ask Gemini about selected tables (e.g. 'Generate an index optimization script', 'Write a complex migration query')..."
+                  autocomplete="off"></textarea>
                 <button type="button" id="askGeminiBtn" class="btn-ask-gemini-full" title="Send Prompt (Enter)">
                   <span>✨ Ask Gemini AI</span>
                   <kbd class="shortcut-kbd">↵</kbd>
@@ -270,7 +283,8 @@
           <div id="dockPaneQuery" class="dock-pane" hidden>
             <div class="dock-pane-header">
               <h4>Query Console</h4>
-              <p class="dock-pane-subtitle">Write SQL or MongoDB JSON queries. Results render in the center canvas table.</p>
+              <p class="dock-pane-subtitle">Write SQL or MongoDB JSON queries. Results render in the center canvas
+                table.</p>
             </div>
 
             <div class="dock-query-body">
@@ -278,7 +292,8 @@
                 <span class="dock-sub-title">Query Editor</span>
                 <span class="query-shortcut-tip">⌘↵ to Run</span>
               </div>
-              <textarea id="queryInput" rows="6" placeholder="SELECT * FROM users LIMIT 25;&#10;&#10;-- Or MongoDB query format:&#10;-- { &quot;collection&quot;: &quot;users&quot;, &quot;filter&quot;: {}, &quot;limit&quot;: 25 }"></textarea>
+              <textarea id="queryInput" rows="6"
+                placeholder="SELECT * FROM users LIMIT 25;&#10;&#10;-- Or MongoDB query format:&#10;-- { &quot;collection&quot;: &quot;users&quot;, &quot;filter&quot;: {}, &quot;limit&quot;: 25 }"></textarea>
               <button type="button" id="runQueryBtn" class="btn-run-query-full">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                   <polygon points="5 3 19 12 5 21 5 3" />
@@ -297,7 +312,8 @@
           <div class="compare-control-bar">
             <div class="compare-control-left">
               <span class="compare-page-title">Schema & Data Diff</span>
-              <span class="compare-page-subtitle">Compare two live databases, two SQL dump files, or database against SQL file.</span>
+              <span class="compare-page-subtitle">Compare two live databases, two SQL dump files, or database against
+                SQL file.</span>
             </div>
             <div class="compare-control-right">
               <div class="driver-select-wrap" id="compareDriverRow">
@@ -344,13 +360,17 @@
                   <label class="env-toggle-label"><input type="checkbox" id="compare1UseEnv" /> Use .env</label>
                 </div>
                 <div id="compare1Fields" class="connection-fields-grid">
-                  <div class="field-item"><label>Host</label><input type="text" id="compare1Host" placeholder="127.0.0.1" /></div>
-                  <div class="field-item"><label>Port</label><input type="text" id="compare1Port" placeholder="3306" /></div>
-                  <div class="field-item full"><label>Database</label><input type="text" id="compare1Database" placeholder="db_name" /></div>
+                  <div class="field-item"><label>Host</label><input type="text" id="compare1Host"
+                      placeholder="127.0.0.1" /></div>
+                  <div class="field-item"><label>Port</label><input type="text" id="compare1Port" placeholder="3306" />
+                  </div>
+                  <div class="field-item full"><label>Database</label><input type="text" id="compare1Database"
+                      placeholder="db_name" /></div>
                   <div class="field-item"><label>User</label><input type="text" id="compare1User" /></div>
                   <div class="field-item"><label>Password</label><input type="password" id="compare1Password" /></div>
                 </div>
-                <label id="compare1MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input type="text" id="compare1MongoUri" placeholder="mongodb://..." /></label>
+                <label id="compare1MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input
+                    type="text" id="compare1MongoUri" placeholder="mongodb://..." /></label>
               </div>
 
               <!-- Source 1 File Mode -->
@@ -367,7 +387,8 @@
                     </svg>
                   </div>
                   <div class="file-drop-meta">
-                    <span class="file-main-text">Drag & drop .sql file or <button type="button" class="btn-inline-browse" id="compare1BrowseBtn">Browse</button></span>
+                    <span class="file-main-text">Drag & drop .sql file or <button type="button"
+                        class="btn-inline-browse" id="compare1BrowseBtn">Browse</button></span>
                     <span class="file-sub-text">Extracts tables, DDL & INSERT statements</span>
                   </div>
                 </div>
@@ -377,7 +398,8 @@
                     <span class="badge-filename" id="compare1FileName">schema.sql</span>
                     <span class="badge-meta" id="compare1FileMeta">0 KB</span>
                   </div>
-                  <button type="button" class="btn-badge-remove" id="compare1ClearFileBtn" title="Remove file">×</button>
+                  <button type="button" class="btn-badge-remove" id="compare1ClearFileBtn"
+                    title="Remove file">×</button>
                 </div>
               </div>
             </div>
@@ -404,13 +426,17 @@
                   <label class="env-toggle-label"><input type="checkbox" id="compare2UseEnv" /> Use .env</label>
                 </div>
                 <div id="compare2Fields" class="connection-fields-grid">
-                  <div class="field-item"><label>Host</label><input type="text" id="compare2Host" placeholder="127.0.0.1" /></div>
-                  <div class="field-item"><label>Port</label><input type="text" id="compare2Port" placeholder="3306" /></div>
-                  <div class="field-item full"><label>Database</label><input type="text" id="compare2Database" placeholder="db_name" /></div>
+                  <div class="field-item"><label>Host</label><input type="text" id="compare2Host"
+                      placeholder="127.0.0.1" /></div>
+                  <div class="field-item"><label>Port</label><input type="text" id="compare2Port" placeholder="3306" />
+                  </div>
+                  <div class="field-item full"><label>Database</label><input type="text" id="compare2Database"
+                      placeholder="db_name" /></div>
                   <div class="field-item"><label>User</label><input type="text" id="compare2User" /></div>
                   <div class="field-item"><label>Password</label><input type="password" id="compare2Password" /></div>
                 </div>
-                <label id="compare2MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input type="text" id="compare2MongoUri" placeholder="mongodb://..." /></label>
+                <label id="compare2MongoLabel" class="fullwidth compare-mongo-uri-field" hidden>MongoDB URI <input
+                    type="text" id="compare2MongoUri" placeholder="mongodb://..." /></label>
               </div>
 
               <!-- Source 2 File Mode -->
@@ -427,7 +453,8 @@
                     </svg>
                   </div>
                   <div class="file-drop-meta">
-                    <span class="file-main-text">Drag & drop .sql file or <button type="button" class="btn-inline-browse" id="compare2BrowseBtn">Browse</button></span>
+                    <span class="file-main-text">Drag & drop .sql file or <button type="button"
+                        class="btn-inline-browse" id="compare2BrowseBtn">Browse</button></span>
                     <span class="file-sub-text">Extracts tables, DDL & INSERT statements</span>
                   </div>
                 </div>
@@ -437,7 +464,8 @@
                     <span class="badge-filename" id="compare2FileName">schema.sql</span>
                     <span class="badge-meta" id="compare2FileMeta">0 KB</span>
                   </div>
-                  <button type="button" class="btn-badge-remove" id="compare2ClearFileBtn" title="Remove file">×</button>
+                  <button type="button" class="btn-badge-remove" id="compare2ClearFileBtn"
+                    title="Remove file">×</button>
                 </div>
               </div>
             </div>
@@ -473,9 +501,11 @@
           <div class="modal-form-group">
             <label for="geminiApiKey">Gemini API Key</label>
             <div class="api-key-input-box">
-              <input type="password" id="geminiApiKey" placeholder="Enter Gemini API key (AIzaSy...)" autocomplete="off" spellcheck="false" />
+              <input type="password" id="geminiApiKey" placeholder="Enter Gemini API key (AIzaSy...)" autocomplete="off"
+                spellcheck="false" />
               <button type="button" id="toggleApiKeyBtn" class="btn-toggle-eye" title="Show / Hide Key">
-                <svg class="eye-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="eye-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2"
+                  fill="none" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
@@ -486,7 +516,8 @@
           <div class="modal-form-group">
             <div class="label-with-link">
               <label for="geminiModel">AI Model</label>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="ai-studio-link">Get Free Key at Google AI Studio ↗</a>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
+                class="ai-studio-link">Get Free Key at Google AI Studio ↗</a>
             </div>
             <input type="text" id="geminiModel" placeholder="gemini-2.5-flash" autocomplete="off" spellcheck="false" />
           </div>

@@ -264,6 +264,18 @@ select:hover {
   box-shadow: 0 0 12px var(--accent-glow);
 }
 
+.ai-settings-btn.needs-key {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+.ai-settings-btn.needs-key:hover {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #f59e0b;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+}
+
 .ai-model-tag {
   font-size: 0.685rem;
   padding: 1px 6px;

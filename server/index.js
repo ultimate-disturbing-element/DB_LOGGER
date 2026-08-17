@@ -36,12 +36,13 @@ app.post('/api/connect', async (req, res) => {
 
 app.post('/api/ddl', async (req, res) => {
   try {
-    const { driver, useEnv, tableNames, ...body } = req.body;
+    const { driver, useEnv, ...body } = req.body;
+    const tableNames = req.body.tableNames || req.body.tables;
     if (!DRIVERS.includes(driver)) {
       return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
     }
     if (!Array.isArray(tableNames) || tableNames.length === 0) {
-      return res.status(400).json({ ok: false, error: 'tableNames array required' });
+      return res.status(400).json({ ok: false, error: 'tableNames or tables array required' });
     }
     const config = getDbConfig(driver, !!useEnv, body);
     const ddl = await getDdlForTables(driver, config, tableNames);
@@ -53,12 +54,13 @@ app.post('/api/ddl', async (req, res) => {
 
 app.post('/api/indexes', async (req, res) => {
   try {
-    const { driver, useEnv, tableNames, ...body } = req.body;
+    const { driver, useEnv, ...body } = req.body;
+    const tableNames = req.body.tableNames || req.body.tables;
     if (!DRIVERS.includes(driver)) {
       return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
     }
     if (!Array.isArray(tableNames) || tableNames.length === 0) {
-      return res.status(400).json({ ok: false, error: 'tableNames array required' });
+      return res.status(400).json({ ok: false, error: 'tableNames or tables array required' });
     }
     const config = getDbConfig(driver, !!useEnv, body);
     const indexes = await getIndexes(driver, config, tableNames);
@@ -70,12 +72,13 @@ app.post('/api/indexes', async (req, res) => {
 
 app.post('/api/relationships', async (req, res) => {
   try {
-    const { driver, useEnv, tableNames, ...body } = req.body;
+    const { driver, useEnv, ...body } = req.body;
+    const tableNames = req.body.tableNames || req.body.tables;
     if (!DRIVERS.includes(driver)) {
       return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
     }
     if (!Array.isArray(tableNames) || tableNames.length === 0) {
-      return res.status(400).json({ ok: false, error: 'tableNames array required' });
+      return res.status(400).json({ ok: false, error: 'tableNames or tables array required' });
     }
     const config = getDbConfig(driver, !!useEnv, body);
     const relationships = await getRelationships(driver, config, tableNames);
@@ -226,21 +229,22 @@ app.post('/api/execute', async (req, res) => {
 
 app.post('/api/query', async (req, res) => {
   try {
-    const { driver, useEnv, sql, query, ...body } = req.body;
+    const { driver, useEnv, ...body } = req.body;
+    const sqlQuery = req.body.sql || req.body.query;
     if (!DRIVERS.includes(driver)) {
       return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
     }
     const config = getDbConfig(driver, !!useEnv, body);
     if (driver === 'mongo') {
-      const q = typeof query === 'string' ? JSON.parse(query) : query;
+      const q = typeof sqlQuery === 'string' ? JSON.parse(sqlQuery) : sqlQuery;
       const { documents } = await runMongoQuery(config, q);
       return res.json({ ok: true, documents });
     }
     if (driver === 'mysql' || driver === 'postgres') {
-      if (!sql || typeof sql !== 'string') {
-        return res.status(400).json({ ok: false, error: 'sql is required for MySQL/PostgreSQL.' });
+      if (!sqlQuery || typeof sqlQuery !== 'string') {
+        return res.status(400).json({ ok: false, error: 'sql or query string is required for MySQL/PostgreSQL.' });
       }
-      const { columns, rows } = await querySql(driver, config, sql);
+      const { columns, rows } = await querySql(driver, config, sqlQuery);
       return res.json({ ok: true, columns, rows });
     }
     return res.status(400).json({ ok: false, error: 'Unsupported driver for query.' });
@@ -271,5 +275,5 @@ app.get('*', (req, res, next) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3002;
 app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
