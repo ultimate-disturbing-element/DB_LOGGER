@@ -2,11 +2,15 @@ import { API } from './config.js';
 import { state } from './state.js';
 import { setStageMode, setStageText } from './stage.js';
 
-const promptInput = document.getElementById('promptInput');
-const askGeminiBtn = document.getElementById('askGeminiBtn');
-const geminiError = document.getElementById('geminiError');
+let promptInput = null;
+let askGeminiBtn = null;
+let geminiError = null;
 
 export async function askGemini(promptText) {
+  if (!promptInput) promptInput = document.getElementById('promptInput');
+  if (!askGeminiBtn) askGeminiBtn = document.getElementById('askGeminiBtn');
+  if (!geminiError) geminiError = document.getElementById('geminiError');
+
   const prompt = (promptText || promptInput?.value || '').trim();
   if (!prompt) return;
   if (geminiError) geminiError.hidden = true;
@@ -55,6 +59,10 @@ export async function askGemini(promptText) {
 }
 
 export function initAiAssistant() {
+  promptInput = document.getElementById('promptInput');
+  askGeminiBtn = document.getElementById('askGeminiBtn');
+  geminiError = document.getElementById('geminiError');
+
   if (askGeminiBtn) {
     askGeminiBtn.addEventListener('click', () => askGemini());
   }

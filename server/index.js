@@ -102,9 +102,15 @@ app.post('/api/compare', async (req, res) => {
 
     // Process Source 1 (SQL File or DB Connection)
     if (conn1.type === 'file') {
-      const parsed1 = parseSqlDump(conn1.sql || '');
-      tables1 = parsed1.tables;
-      fileDetails1 = parsed1.details;
+      if (conn1.tables && (conn1.detailsObj || conn1.details)) {
+        tables1 = conn1.tables;
+        const srcObj = conn1.detailsObj || conn1.details;
+        fileDetails1 = srcObj instanceof Map ? srcObj : new Map(Object.entries(srcObj));
+      } else {
+        const parsed1 = parseSqlDump(conn1.sql || '');
+        tables1 = parsed1.tables;
+        fileDetails1 = parsed1.details;
+      }
     } else {
       if (!DRIVERS.includes(driver)) {
         return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });
@@ -115,9 +121,15 @@ app.post('/api/compare', async (req, res) => {
 
     // Process Source 2 (SQL File or DB Connection)
     if (conn2.type === 'file') {
-      const parsed2 = parseSqlDump(conn2.sql || '');
-      tables2 = parsed2.tables;
-      fileDetails2 = parsed2.details;
+      if (conn2.tables && (conn2.detailsObj || conn2.details)) {
+        tables2 = conn2.tables;
+        const srcObj = conn2.detailsObj || conn2.details;
+        fileDetails2 = srcObj instanceof Map ? srcObj : new Map(Object.entries(srcObj));
+      } else {
+        const parsed2 = parseSqlDump(conn2.sql || '');
+        tables2 = parsed2.tables;
+        fileDetails2 = parsed2.details;
+      }
     } else {
       if (!DRIVERS.includes(driver)) {
         return res.status(400).json({ ok: false, error: `driver must be one of: ${DRIVERS.join(', ')}` });

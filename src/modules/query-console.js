@@ -2,13 +2,19 @@ import { API } from './config.js';
 import { setStageMode } from './stage.js';
 import { getActiveConnection } from './explorer.js';
 
-const queryInput = document.getElementById('queryInput');
-const runQueryBtn = document.getElementById('runQueryBtn');
-const queryError = document.getElementById('queryError');
-const stageQueryMeta = document.getElementById('stageQueryMeta');
-const queryResultViewport = document.getElementById('queryResultViewport');
+let queryInput = null;
+let runQueryBtn = null;
+let queryError = null;
+let stageQueryMeta = null;
+let queryResultViewport = null;
 
 export async function executeQuery() {
+  if (!queryInput) queryInput = document.getElementById('queryInput');
+  if (!runQueryBtn) runQueryBtn = document.getElementById('runQueryBtn');
+  if (!queryError) queryError = document.getElementById('queryError');
+  if (!stageQueryMeta) stageQueryMeta = document.getElementById('stageQueryMeta');
+  if (!queryResultViewport) queryResultViewport = document.getElementById('queryResultViewport');
+
   const query = queryInput?.value.trim();
   if (!query) return;
   if (queryError) queryError.hidden = true;
@@ -93,6 +99,12 @@ export async function executeQuery() {
 }
 
 export function initQueryConsole() {
+  queryInput = document.getElementById('queryInput');
+  runQueryBtn = document.getElementById('runQueryBtn');
+  queryError = document.getElementById('queryError');
+  stageQueryMeta = document.getElementById('stageQueryMeta');
+  queryResultViewport = document.getElementById('queryResultViewport');
+
   if (runQueryBtn) runQueryBtn.addEventListener('click', executeQuery);
   if (queryInput) {
     queryInput.addEventListener('keydown', (e) => {

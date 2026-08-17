@@ -1,20 +1,24 @@
 // ================= AI SETTINGS & MODAL =================
 
-const aiModal = document.getElementById('aiSettingsModal');
-const openAiBtn = document.getElementById('openAiSettingsBtn');
-const closeAiBtn = document.getElementById('closeAiModalBtn');
-const saveAiBtn = document.getElementById('saveAiModalBtn');
-const geminiApiKeyInput = document.getElementById('geminiApiKey');
-const geminiModelInput = document.getElementById('geminiModel');
-const geminiUseEnv = document.getElementById('geminiUseEnv');
-const toggleApiKeyBtn = document.getElementById('toggleApiKeyBtn');
-const headerAiLabel = document.getElementById('headerAiLabel');
-const headerAiModelTag = document.getElementById('headerAiModelTag');
+let aiModal = null;
+let openAiBtn = null;
+let closeAiBtn = null;
+let saveAiBtn = null;
+let geminiApiKeyInput = null;
+let geminiModelInput = null;
+let geminiUseEnv = null;
+let toggleApiKeyBtn = null;
+let headerAiLabel = null;
+let headerAiModelTag = null;
 
 const GEMINI_MASK = '***';
 let savedGeminiKey = null;
 
 export function loadGeminiSettings() {
+  if (!geminiApiKeyInput) geminiApiKeyInput = document.getElementById('geminiApiKey');
+  if (!geminiModelInput) geminiModelInput = document.getElementById('geminiModel');
+  if (!geminiUseEnv) geminiUseEnv = document.getElementById('geminiUseEnv');
+
   const savedKey = localStorage.getItem('gemini_custom_api_key') || '';
   const savedModel = localStorage.getItem('gemini_custom_model') || '';
   const savedUseEnv = localStorage.getItem('gemini_use_env') === 'true';
@@ -27,6 +31,13 @@ export function loadGeminiSettings() {
 }
 
 export function updateGeminiSettingsUi() {
+  if (!geminiApiKeyInput) geminiApiKeyInput = document.getElementById('geminiApiKey');
+  if (!geminiModelInput) geminiModelInput = document.getElementById('geminiModel');
+  if (!geminiUseEnv) geminiUseEnv = document.getElementById('geminiUseEnv');
+  if (!headerAiLabel) headerAiLabel = document.getElementById('headerAiLabel');
+  if (!headerAiModelTag) headerAiModelTag = document.getElementById('headerAiModelTag');
+  if (!openAiBtn) openAiBtn = document.getElementById('openAiSettingsBtn');
+
   const useEnv = geminiUseEnv?.checked;
   if (useEnv) {
     if (geminiApiKeyInput && geminiApiKeyInput.value !== GEMINI_MASK) {
@@ -88,6 +99,10 @@ export function updateGeminiSettingsUi() {
 }
 
 export function saveGeminiSettings() {
+  if (!geminiApiKeyInput) geminiApiKeyInput = document.getElementById('geminiApiKey');
+  if (!geminiModelInput) geminiModelInput = document.getElementById('geminiModel');
+  if (!geminiUseEnv) geminiUseEnv = document.getElementById('geminiUseEnv');
+
   const useEnv = geminiUseEnv?.checked || false;
   localStorage.setItem('gemini_use_env', String(useEnv));
   if (!useEnv) {
@@ -102,6 +117,7 @@ export function saveGeminiSettings() {
 }
 
 function closeAiModal() {
+  if (!aiModal) aiModal = document.getElementById('aiSettingsModal');
   if (aiModal) {
     aiModal.hidden = true;
     aiModal.setAttribute('hidden', '');
@@ -110,6 +126,17 @@ function closeAiModal() {
 }
 
 export function initAiSettings() {
+  aiModal = document.getElementById('aiSettingsModal');
+  openAiBtn = document.getElementById('openAiSettingsBtn');
+  closeAiBtn = document.getElementById('closeAiModalBtn');
+  saveAiBtn = document.getElementById('saveAiModalBtn');
+  geminiApiKeyInput = document.getElementById('geminiApiKey');
+  geminiModelInput = document.getElementById('geminiModel');
+  geminiUseEnv = document.getElementById('geminiUseEnv');
+  toggleApiKeyBtn = document.getElementById('toggleApiKeyBtn');
+  headerAiLabel = document.getElementById('headerAiLabel');
+  headerAiModelTag = document.getElementById('headerAiModelTag');
+
   if (openAiBtn && aiModal) {
     openAiBtn.addEventListener('click', () => {
       aiModal.hidden = false;

@@ -1,6 +1,280 @@
 import { API } from './config.js';
 import { state } from './state.js';
 
+/**
+ * Stream-parse multi-GB SQL dump files in chunks to avoid V8 FileReader memory limits.
+ */
+async function parseSqlFileStreaming(file, onProgress, sampleInsertLimit = 1000) {
+  const tablesMap = new Map();
+  const fileSize = file.size;
+
+  let inSingleQuote = false;
+  let inDoubleQuote = false;
+  let inBacktick = false;
+  let inBlockComment = false;
+  let inLineComment = false;
+  let currentStmt = '';
+
+  const createTableRegex = /^CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+|TEMP\s+|UNLOGGED\s+|GLOBAL\s+TEMPORARY\s+|LOCAL\s+TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[`"\[]?([a-zA-Z0-9_$-]+)[`"\]]?\.)?([`"\[]?([a-zA-Z0-9_$-]+)[`"\]]?)/i;
+  const insertRegex = /^INSERT\s+(?:LOW_PRIORITY\s+|DELAYED\s+|HIGH_PRIORITY\s+|IGNORE\s+)?INTO\s+(?:[`"\[]?([a-zA-Z0-9_$-]+)[`"\]]?\.)?([`"\[]?([a-zA-Z0-9_$-]+)[`"\]]?)/i;
+
+  function cleanIdentifier(str) {
+    if (!str) return '';
+    return str.replace(/^[`"\[]+|[`"\]]+$/g, '').trim();
+  }
+
+  function processStatement(stmt) {
+    if (!stmt) return;
+    const createMatch = stmt.match(createTableRegex);
+    if (createMatch) {
+      const rawSchema = createMatch[1] && createMatch[2] ? createMatch[1] : undefined;
+      const rawName = createMatch[2] || createMatch[1];
+      const tableName = cleanIdentifier(rawName);
+      if (tableName) {
+        const ddl = stmt.endsWith(';') ? stmt : `${stmt};`;
+        if (tablesMap.has(tableName)) {
+          tablesMap.get(tableName).ddl = ddl;
+        } else {
+          tablesMap.set(tableName, {
+            table: tableName,
+            name: tableName,
+            fullName: tableName,
+            schema: rawSchema ? cleanIdentifier(rawSchema) : undefined,
+            ddl,
+            inserts: [],
+            rowCount: 0,
+          });
+        }
+      }
+      return;
+    }
+
+    const insertMatch = stmt.match(insertRegex);
+    if (insertMatch) {
+      const rawName = insertMatch[2] || insertMatch[1];
+      const tableName = cleanIdentifier(rawName);
+      if (tableName) {
+        let count = 1;
+        const valuesIndex = stmt.search(/\bVALUES\s*\(/i);
+        if (valuesIndex !== -1) {
+          const valsPart = stmt.slice(valuesIndex);
+          const tuples = valsPart.match(/\)\s*,\s*\(/g);
+          if (tuples) count = tuples.length + 1;
+        }
+
+        let tableObj = tablesMap.get(tableName);
+        if (!tableObj) {
+          tableObj = {
+            table: tableName,
+            name: tableName,
+            fullName: tableName,
+            ddl: `-- Table structure for ${tableName} not defined in SQL file`,
+            inserts: [],
+            rowCount: 0,
+          };
+          tablesMap.set(tableName, tableObj);
+        }
+
+        tableObj.rowCount += count;
+        if (tableObj.inserts.length < 50 && tableObj.rowCount <= sampleInsertLimit * 2) {
+          const insertSql = stmt.endsWith(';') ? stmt : `${stmt};`;
+          tableObj.inserts.push(insertSql);
+        }
+      }
+    }
+  }
+
+  // Stream reading using ReadableStream or chunked FileReader
+  if (typeof file.stream === 'function') {
+    const reader = file.stream().getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    let bytesRead = 0;
+    let lastProgressTime = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.length;
+      const chunk = decoder.decode(value, { stream: true });
+      const len = chunk.length;
+
+      for (let i = 0; i < len; i++) {
+        const char = chunk[i];
+        const nextChar = i + 1 < len ? chunk[i + 1] : '';
+
+        if (!inSingleQuote && !inDoubleQuote && !inBacktick) {
+          if (!inBlockComment && !inLineComment) {
+            if (char === '/' && nextChar === '*') {
+              inBlockComment = true;
+              i++;
+              continue;
+            }
+            if ((char === '-' && nextChar === '-') || char === '#') {
+              inLineComment = true;
+              i += (char === '-' ? 1 : 0);
+              continue;
+            }
+          } else if (inBlockComment) {
+            if (char === '*' && nextChar === '/') {
+              inBlockComment = false;
+              i++;
+              continue;
+            }
+            continue;
+          } else if (inLineComment) {
+            if (char === '\n' || char === '\r') {
+              inLineComment = false;
+            }
+            continue;
+          }
+        }
+
+        if (!inBlockComment && !inLineComment) {
+          if (char === "'" && !inDoubleQuote && !inBacktick) {
+            if (inSingleQuote && chunk[i - 1] === '\\') {
+            } else if (inSingleQuote && nextChar === "'") {
+              currentStmt += "''";
+              i++;
+              continue;
+            } else {
+              inSingleQuote = !inSingleQuote;
+            }
+          } else if (char === '"' && !inSingleQuote && !inBacktick) {
+            if (inDoubleQuote && chunk[i - 1] === '\\') {
+            } else {
+              inDoubleQuote = !inDoubleQuote;
+            }
+          } else if (char === '`' && !inSingleQuote && !inDoubleQuote) {
+            inBacktick = !inBacktick;
+          }
+
+          if (char === ';' && !inSingleQuote && !inDoubleQuote && !inBacktick) {
+            processStatement(currentStmt.trim());
+            currentStmt = '';
+            continue;
+          }
+
+          // Protect memory from unbounded statement text
+          if (currentStmt.length < 500000) {
+            currentStmt += char;
+          }
+        }
+      }
+
+      const now = performance.now();
+      if (onProgress && now - lastProgressTime > 200) {
+        lastProgressTime = now;
+        onProgress(bytesRead, fileSize, tablesMap.size);
+      }
+    }
+  } else {
+    // Chunked slice fallback
+    const chunkSize = 2 * 1024 * 1024;
+    let offset = 0;
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+
+    while (offset < fileSize) {
+      const slice = file.slice(offset, offset + chunkSize);
+      const buffer = await slice.arrayBuffer();
+      offset += buffer.byteLength;
+      const chunk = decoder.decode(buffer, { stream: offset < fileSize });
+      const len = chunk.length;
+
+      for (let i = 0; i < len; i++) {
+        const char = chunk[i];
+        const nextChar = i + 1 < len ? chunk[i + 1] : '';
+
+        if (!inSingleQuote && !inDoubleQuote && !inBacktick) {
+          if (!inBlockComment && !inLineComment) {
+            if (char === '/' && nextChar === '*') {
+              inBlockComment = true;
+              i++;
+              continue;
+            }
+            if ((char === '-' && nextChar === '-') || char === '#') {
+              inLineComment = true;
+              i += (char === '-' ? 1 : 0);
+              continue;
+            }
+          } else if (inBlockComment) {
+            if (char === '*' && nextChar === '/') {
+              inBlockComment = false;
+              i++;
+              continue;
+            }
+            continue;
+          } else if (inLineComment) {
+            if (char === '\n' || char === '\r') {
+              inLineComment = false;
+            }
+            continue;
+          }
+        }
+
+        if (!inBlockComment && !inLineComment) {
+          if (char === "'" && !inDoubleQuote && !inBacktick) {
+            if (inSingleQuote && chunk[i - 1] === '\\') {
+            } else if (inSingleQuote && nextChar === "'") {
+              currentStmt += "''";
+              i++;
+              continue;
+            } else {
+              inSingleQuote = !inSingleQuote;
+            }
+          } else if (char === '"' && !inSingleQuote && !inBacktick) {
+            if (inDoubleQuote && chunk[i - 1] === '\\') {
+            } else {
+              inDoubleQuote = !inDoubleQuote;
+            }
+          } else if (char === '`' && !inSingleQuote && !inDoubleQuote) {
+            inBacktick = !inBacktick;
+          }
+
+          if (char === ';' && !inSingleQuote && !inDoubleQuote && !inBacktick) {
+            processStatement(currentStmt.trim());
+            currentStmt = '';
+            continue;
+          }
+
+          if (currentStmt.length < 500000) {
+            currentStmt += char;
+          }
+        }
+      }
+
+      if (onProgress) {
+        onProgress(offset, fileSize, tablesMap.size);
+      }
+    }
+  }
+
+  if (currentStmt.trim()) {
+    processStatement(currentStmt.trim());
+  }
+
+  const tables = Array.from(tablesMap.values()).map((t) => ({
+    name: t.name,
+    fullName: t.fullName,
+    schema: t.schema,
+    rowCount: t.rowCount,
+  }));
+
+  const detailsObj = {};
+  tablesMap.forEach((v, k) => {
+    detailsObj[k] = {
+      table: v.table,
+      name: v.name,
+      fullName: v.fullName,
+      schema: v.schema,
+      ddl: v.ddl,
+      inserts: v.inserts,
+      rowCount: v.rowCount,
+    };
+  });
+
+  return { tables, details: tablesMap, detailsObj };
+}
+
 export function initCompare() {
   function setCompareSourceType(side, type) {
     const n = side === 1 ? '1' : '2';
@@ -14,43 +288,109 @@ export function initCompare() {
 
     if (btnDb) btnDb.classList.toggle('active', type === 'db');
     if (btnFile) btnFile.classList.toggle('active', type === 'file');
-    if (dbContainer) dbContainer.hidden = type !== 'db';
-    if (fileContainer) fileContainer.hidden = type !== 'file';
+    if (dbContainer) {
+      dbContainer.hidden = type !== 'db';
+      if (type === 'db') dbContainer.removeAttribute('hidden');
+      else dbContainer.setAttribute('hidden', '');
+    }
+    if (fileContainer) {
+      fileContainer.hidden = type !== 'file';
+      if (type === 'file') fileContainer.removeAttribute('hidden');
+      else fileContainer.setAttribute('hidden', '');
+    }
   }
 
-  function handleSqlFileUpload(side, file) {
+  function renderTableChips(container, tables) {
+    if (!container) return;
+    container.innerHTML = '';
+    if (!tables || tables.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'table-chip-empty';
+      emptyEl.textContent = 'No CREATE TABLE statements detected in this file.';
+      container.appendChild(emptyEl);
+      return;
+    }
+
+    tables.forEach((t) => {
+      const chip = document.createElement('span');
+      chip.className = 'table-chip';
+      const name = document.createElement('span');
+      name.className = 'chip-name';
+      name.textContent = t.name;
+      const meta = document.createElement('span');
+      meta.className = 'chip-meta';
+      meta.textContent = t.rowCount > 0 ? `${t.rowCount} rows` : 'structure';
+      chip.appendChild(name);
+      chip.appendChild(meta);
+      container.appendChild(chip);
+    });
+  }
+
+  async function handleSqlFileUpload(side, file) {
     if (!file) return;
     const n = side === 1 ? '1' : '2';
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = e.target.result;
-      const matches = text.match(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE/gi) || [];
-      const tablesCount = matches.length;
-      const sizeStr =
-        file.size > 1024 * 1024
-          ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${Math.round(file.size / 1024)} KB`;
+    setCompareSourceType(side, 'file');
+
+    const dropArea = document.getElementById(`compare${n}DropArea`);
+    const badge = document.getElementById(`compare${n}FileBadge`);
+    const nameEl = document.getElementById(`compare${n}FileName`);
+    const metaEl = document.getElementById(`compare${n}FileMeta`);
+    const summaryEl = document.getElementById(`compare${n}FileSummary`);
+    const chipsEl = document.getElementById(`compare${n}TableChips`);
+
+    if (dropArea) {
+      dropArea.hidden = true;
+      dropArea.setAttribute('hidden', '');
+    }
+    if (badge) {
+      badge.hidden = false;
+      badge.removeAttribute('hidden');
+    }
+    if (nameEl) nameEl.textContent = file.name;
+
+    const formatSize = (bytes) => {
+      if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+      if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      return `${Math.round(bytes / 1024)} KB`;
+    };
+
+    const sizeStr = formatSize(file.size);
+    if (metaEl) metaEl.textContent = `Reading & parsing (${sizeStr})…`;
+
+    try {
+      const onProgress = (bytesRead, totalBytes, tableCount) => {
+        const pct = Math.min(100, Math.round((bytesRead / totalBytes) * 100));
+        const readFormatted = formatSize(bytesRead);
+        if (metaEl) {
+          metaEl.textContent = `Streaming ${readFormatted} / ${sizeStr} (${pct}%) — ${tableCount} tables found`;
+        }
+      };
+
+      const parsed = await parseSqlFileStreaming(file, onProgress);
+      const tablesCount = parsed.tables.length;
 
       const fileData = {
         name: file.name,
         size: file.size,
-        sql: text,
         tablesCount,
+        tables: parsed.tables,
+        detailsObj: parsed.detailsObj,
       };
       if (side === 1) state.compare1FileData = fileData;
       else state.compare2FileData = fileData;
 
-      const dropArea = document.getElementById(`compare${n}DropArea`);
-      const badge = document.getElementById(`compare${n}FileBadge`);
-      const nameEl = document.getElementById(`compare${n}FileName`);
-      const metaEl = document.getElementById(`compare${n}FileMeta`);
-
-      if (dropArea) dropArea.hidden = true;
-      if (badge) badge.hidden = false;
-      if (nameEl) nameEl.textContent = file.name;
-      if (metaEl) metaEl.textContent = `${tablesCount} ${tablesCount === 1 ? 'table' : 'tables'} (${sizeStr})`;
-    };
-    reader.readAsText(file);
+      if (metaEl) {
+        metaEl.textContent = `${tablesCount} ${tablesCount === 1 ? 'table' : 'tables'} (${sizeStr})`;
+      }
+      if (summaryEl) {
+        summaryEl.hidden = false;
+        summaryEl.removeAttribute('hidden');
+      }
+      if (chipsEl) renderTableChips(chipsEl, parsed.tables);
+    } catch (ex) {
+      console.error('Error handling SQL file streaming:', ex);
+      if (metaEl) metaEl.textContent = `Error: ${ex.message || 'Failed to process file'}`;
+    }
   }
 
   function clearSqlFile(side) {
@@ -62,15 +402,28 @@ export function initCompare() {
     if (input) input.value = '';
     const dropArea = document.getElementById(`compare${n}DropArea`);
     const badge = document.getElementById(`compare${n}FileBadge`);
-    if (dropArea) dropArea.hidden = false;
-    if (badge) badge.hidden = true;
+    const summaryEl = document.getElementById(`compare${n}FileSummary`);
+    const chipsEl = document.getElementById(`compare${n}TableChips`);
+
+    if (dropArea) {
+      dropArea.hidden = false;
+      dropArea.removeAttribute('hidden');
+    }
+    if (badge) {
+      badge.hidden = true;
+      badge.setAttribute('hidden', '');
+    }
+    if (summaryEl) {
+      summaryEl.hidden = true;
+      summaryEl.setAttribute('hidden', '');
+    }
+    if (chipsEl) chipsEl.innerHTML = '';
   }
 
   [1, 2].forEach((side) => {
     const n = String(side);
     const btnDb = document.getElementById(`compare${n}TypeDb`);
     const btnFile = document.getElementById(`compare${n}TypeFile`);
-    const browseBtn = document.getElementById(`compare${n}BrowseBtn`);
     const fileInput = document.getElementById(`compare${n}FileInput`);
     const clearBtn = document.getElementById(`compare${n}ClearFileBtn`);
     const dropArea = document.getElementById(`compare${n}DropArea`);
@@ -78,14 +431,24 @@ export function initCompare() {
     if (btnDb) btnDb.addEventListener('click', () => setCompareSourceType(side, 'db'));
     if (btnFile) btnFile.addEventListener('click', () => setCompareSourceType(side, 'file'));
 
-    if (browseBtn && fileInput) {
-      browseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        fileInput.click();
+    if (fileInput) {
+      fileInput.addEventListener('click', () => {
+        fileInput.value = '';
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleSqlFileUpload(side, e.target.files[0]);
+        }
       });
     }
+
     if (dropArea && fileInput) {
-      dropArea.addEventListener('click', () => fileInput.click());
+      dropArea.addEventListener('click', (e) => {
+        if (e.target.id === `compare${n}BrowseBtn` || e.target.closest(`#compare${n}BrowseBtn`)) {
+          return; // Native label will trigger fileInput
+        }
+        fileInput.click();
+      });
       dropArea.addEventListener('dragover', (e) => {
         e.preventDefault();
         dropArea.classList.add('drag-over');
@@ -101,13 +464,7 @@ export function initCompare() {
         }
       });
     }
-    if (fileInput) {
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files.length > 0) {
-          handleSqlFileUpload(side, e.target.files[0]);
-        }
-      });
-    }
+
     if (clearBtn) {
       clearBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -124,6 +481,8 @@ export function initCompare() {
       return {
         type: 'file',
         fileName: data?.name || `File ${n}`,
+        tables: data?.tables || [],
+        detailsObj: data?.detailsObj || {},
         sql: data?.sql || '',
       };
     }
@@ -177,11 +536,11 @@ export function initCompare() {
     const conn2 = getCompareConn(2);
     const needDb = driver !== 'mongo';
 
-    if (state.compare1Type === 'file' && (!state.compare1FileData || !state.compare1FileData.sql)) {
+    if (state.compare1Type === 'file' && (!state.compare1FileData || (state.compare1FileData.tablesCount === 0 && !state.compare1FileData.detailsObj))) {
       alert('Source 1: Please upload a .sql file.');
       return;
     }
-    if (state.compare2Type === 'file' && (!state.compare2FileData || !state.compare2FileData.sql)) {
+    if (state.compare2Type === 'file' && (!state.compare2FileData || (state.compare2FileData.tablesCount === 0 && !state.compare2FileData.detailsObj))) {
       alert('Source 2: Please upload a .sql file.');
       return;
     }

@@ -2,24 +2,26 @@ import { API } from './config.js';
 import { state } from './state.js';
 import { setStageMode, setStageText, renderStageContent, getStageViewport } from './stage.js';
 
-const connectForm = document.getElementById('connectForm');
-const driverSelect = document.getElementById('driver');
-const useEnvCheckbox = document.getElementById('useEnv');
-const connectError = document.getElementById('connectError');
-const connectSuccess = document.getElementById('connectSuccess');
-const tablesList = document.getElementById('tablesList');
-const tablesCountBadge = document.getElementById('tablesCountBadge');
-const tableFilterInput = document.getElementById('tableFilterInput');
-const connStatusDot = document.getElementById('connStatusDot');
-const connStatusText = document.getElementById('connStatusText');
-const stageTabDdl = document.getElementById('stageTabDdl');
-const stageTabIndexes = document.getElementById('showIndexesBtn');
-const stageTabDiagram = document.getElementById('showDiagramBtn');
+let connectForm = null;
+let driverSelect = null;
+let useEnvCheckbox = null;
+let connectError = null;
+let connectSuccess = null;
+let tablesList = null;
+let tablesCountBadge = null;
+let tableFilterInput = null;
+let connStatusDot = null;
+let connStatusText = null;
+let stageTabDdl = null;
+let stageTabIndexes = null;
+let stageTabDiagram = null;
 
 const MASK = '***';
 let savedFields = null;
 
 export function updateDriverFields() {
+  if (!driverSelect) driverSelect = document.getElementById('driver');
+  if (!driverSelect) return;
   const driver = driverSelect.value;
   const isMongo = driver === 'mongo';
   const sqlFields = document.getElementById('sqlFields');
@@ -44,7 +46,8 @@ function getFormInputs() {
 }
 
 export function updateUseEnvVisibility() {
-  const useEnv = useEnvCheckbox.checked;
+  if (!useEnvCheckbox) useEnvCheckbox = document.getElementById('useEnv');
+  const useEnv = useEnvCheckbox?.checked;
   const inputs = getFormInputs();
   const list = [inputs.host, inputs.port, inputs.database, inputs.user, inputs.password, inputs.mongoUri].filter(Boolean);
   if (useEnv) {
@@ -81,23 +84,26 @@ export function updateUseEnvVisibility() {
 }
 
 export function getActiveConnection() {
-  const driver = driverSelect.value;
-  const useEnv = useEnvCheckbox.checked;
+  if (!driverSelect) driverSelect = document.getElementById('driver');
+  if (!useEnvCheckbox) useEnvCheckbox = document.getElementById('useEnv');
+  const driver = driverSelect?.value || 'postgres';
+  const useEnv = useEnvCheckbox?.checked;
   if (useEnv) return { driver, useEnv: true };
   if (driver === 'mongo') {
     return { driver, uri: document.getElementById('mongoUri')?.value.trim() };
   }
   return {
     driver,
-    host: document.getElementById('host').value.trim() || '127.0.0.1',
-    port: document.getElementById('port').value.trim() || (driver === 'postgres' ? '5432' : '3306'),
-    database: document.getElementById('database').value.trim(),
-    user: document.getElementById('user').value.trim(),
-    password: document.getElementById('password').value,
+    host: document.getElementById('host')?.value.trim() || '127.0.0.1',
+    port: document.getElementById('port')?.value.trim() || (driver === 'postgres' ? '5432' : '3306'),
+    database: document.getElementById('database')?.value.trim(),
+    user: document.getElementById('user')?.value.trim(),
+    password: document.getElementById('password')?.value,
   };
 }
 
 export function getSelectedTables() {
+  if (!tablesList) tablesList = document.getElementById('tablesList');
   const checks = tablesList?.querySelectorAll('input[type="checkbox"]:checked');
   return Array.from(checks || []).map((c) => c.value);
 }
@@ -329,6 +335,20 @@ export async function fetchDiagram() {
 }
 
 export function initExplorer() {
+  connectForm = document.getElementById('connectForm');
+  driverSelect = document.getElementById('driver');
+  useEnvCheckbox = document.getElementById('useEnv');
+  connectError = document.getElementById('connectError');
+  connectSuccess = document.getElementById('connectSuccess');
+  tablesList = document.getElementById('tablesList');
+  tablesCountBadge = document.getElementById('tablesCountBadge');
+  tableFilterInput = document.getElementById('tableFilterInput');
+  connStatusDot = document.getElementById('connStatusDot');
+  connStatusText = document.getElementById('connStatusText');
+  stageTabDdl = document.getElementById('stageTabDdl');
+  stageTabIndexes = document.getElementById('showIndexesBtn');
+  stageTabDiagram = document.getElementById('showDiagramBtn');
+
   driverSelect?.addEventListener('change', updateDriverFields);
   useEnvCheckbox?.addEventListener('change', updateUseEnvVisibility);
   updateDriverFields();

@@ -1,14 +1,14 @@
 import { state } from './state.js';
 
-const stageViewport = document.getElementById('geminiResultContent');
-const geminiResultWrap = document.getElementById('geminiResult');
-const stageQueryResultWrap = document.getElementById('stageQueryResultWrap');
-const stageTabDdl = document.getElementById('stageTabDdl');
-const stageTabIndexes = document.getElementById('showIndexesBtn');
-const stageTabDiagram = document.getElementById('showDiagramBtn');
-const stageTabAi = document.getElementById('stageTabAi');
-const stageTabQuery = document.getElementById('stageTabQuery');
-const copyStageBtn = document.getElementById('copyStageContentBtn');
+let stageViewport = null;
+let geminiResultWrap = null;
+let stageQueryResultWrap = null;
+let stageTabDdl = null;
+let stageTabIndexes = null;
+let stageTabDiagram = null;
+let stageTabAi = null;
+let stageTabQuery = null;
+let copyStageBtn = null;
 
 export function setStageMode(stage) {
   state.activeStage = stage;
@@ -23,6 +23,7 @@ export function setStageMode(stage) {
 }
 
 export function renderStageContent(content, isPlaceholder = false, isDiagram = false) {
+  if (!stageViewport) stageViewport = document.getElementById('geminiResultContent');
   if (!stageViewport) return;
   stageViewport.className = 'gemini-result-content';
   if (isPlaceholder) stageViewport.classList.add('placeholder');
@@ -31,16 +32,28 @@ export function renderStageContent(content, isPlaceholder = false, isDiagram = f
 }
 
 export function setStageText(text) {
+  if (!stageViewport) stageViewport = document.getElementById('geminiResultContent');
   if (!stageViewport) return;
   stageViewport.className = 'gemini-result-content';
   stageViewport.textContent = text;
 }
 
 export function getStageViewport() {
+  if (!stageViewport) stageViewport = document.getElementById('geminiResultContent');
   return stageViewport;
 }
 
 export function initStage() {
+  stageViewport = document.getElementById('geminiResultContent');
+  geminiResultWrap = document.getElementById('geminiResult');
+  stageQueryResultWrap = document.getElementById('stageQueryResultWrap');
+  stageTabDdl = document.getElementById('stageTabDdl');
+  stageTabIndexes = document.getElementById('showIndexesBtn');
+  stageTabDiagram = document.getElementById('showDiagramBtn');
+  stageTabAi = document.getElementById('stageTabAi');
+  stageTabQuery = document.getElementById('stageTabQuery');
+  copyStageBtn = document.getElementById('copyStageContentBtn');
+
   if (copyStageBtn) {
     copyStageBtn.addEventListener('click', async () => {
       let textToCopy = '';
