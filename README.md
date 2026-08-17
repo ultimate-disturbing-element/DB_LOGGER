@@ -2,8 +2,6 @@
 
 Connect to **PostgreSQL**, **MySQL**, or **MongoDB** — view DDL, run queries, compare schemas, and ask **Gemini** about your schema.
 
-![DB Logger](docs/screenshot.png)
-
 ## Features
 
 - **Connect** — Postgres, MySQL, or Mongo via form or **Use .env**. Browse tables/collections and view **DDL** for selected ones.
